@@ -85,6 +85,8 @@
     /* Each link stays whole; a long run of them wraps between links, not at the note's last word. */
     a {
       --inline-link-color: var(--text-weak);
+      /* Inline-block gives every link a wrap opportunity before and after it, including in Firefox. */
+      display: inline-block;
       white-space: nowrap;
     }
 
