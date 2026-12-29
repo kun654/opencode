@@ -278,14 +278,32 @@ pub fn poll_retries(s: &mut App, tx: &mut Tx) {
     sync_retry_wake(s, now, window_due, tx);
 }
 
+/// Whether the browser page is visible to its user. Native windows get OS focus events instead.
+fn page_visible() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        use wasm_bindgen::JsCast;
+        let Some(win) = web_sys::window() else { return true };
+        let Ok(doc) = js_sys::Reflect::get(&win, &"document".into()).and_then(|v| v.dyn_into::<web_sys::EventTarget>())
+        else {
+            return true;
+        };
+        js_sys::Reflect::get(&doc, &"hidden".into()).ok().and_then(|v| v.as_bool()) != Some(true)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        false
+    }
+}
+
 /// Each frame in the window: marks the routed session viewed while the window is focused, and
 /// clears its manual unread mark once it's first seen (`MarkSessionViewed`).
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     poll_retries(s, tx);
     let current = crate::servers::runtime::current();
-    // The browser build gets no window focus events; its page is the window.
+    // The browser build gets no window focus events; its visible page is the window.
     // Settings covers the routed session, so leave it unread until Settings closes.
-    let focused = (cfg!(target_arch = "wasm32") || s.window.focused) && !s.settings_open() && !s.window.is_settings();
+    let focused = (page_visible() || s.window.focused) && !s.settings_open() && !s.window.is_settings();
     let ready = crate::session_menu::unread::ready(s);
     let (has_session, needs_step, unread) = {
         let session = match &*s.route {
